@@ -3,109 +3,141 @@
 
 package de.ridemybyte.augenauf.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
-import androidx.compose.foundation.border
-import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.platform.LocalContext
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.material3.Card
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
-import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import de.ridemybyte.augenauf.R
+import de.ridemybyte.augenauf.alarm.AlarmScheduler
 import de.ridemybyte.augenauf.core.Muster
 import de.ridemybyte.augenauf.data.AppStateStore
+import de.ridemybyte.augenauf.ui.setup.AmpelScreen
+import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.rememberCoroutineScope
+import java.time.ZonedDateTime
 
 @androidx.compose.runtime.Composable
 fun HomeScreen(store: AppStateStore) {
-    val scope = rememberCoroutineScope()
+    val scope = androidx.compose.runtime.rememberCoroutineScope()
     val state by store.stateFlow.collectAsStateWithLifecycle(initialValue = de.ridemybyte.augenauf.core.AppState())
+    var view by remember { mutableStateOf<View>(View.Home) }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
-        Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(20.dp)
-                .verticalScroll(androidx.compose.foundation.rememberScrollState()),
-            verticalArrangement = Arrangement.spacedBy(16.dp),
-        ) {
-            // Header
-            Text(
-                text = stringResource(R.string.app_name),
-                style = MaterialTheme.typography.headlineMedium,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
-            )
-
-            // Nächste Aufstehzeit / leerer Zustand
-            val next = state.patterns
-                .filter { it.aktivAm(java.time.LocalDate.now()) }
-                .sortedBy { it.sollLocalTime() }
-                .firstOrNull()
-            NextWakeCard(next, state.patterns.isEmpty())
-
-            // Muster-Liste
-            state.patterns.forEach { m -> PatternCard(m) }
-
-            // Aktionen
-            Row(
-                modifier = Modifier.fillMaxWidth(),
-                horizontalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                Button(
-                    onClick = { /* Muster-Editor (M4) – zukünftig */ },
-                    modifier = Modifier.weight(1f).height(64.dp),
-                ) {
-                    Text("Muster anlegen", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-                OutlinedButton(
-                    onClick = { /* Probealarm (M3) */ },
-                    modifier = Modifier.weight(1f).height(64.dp),
-                ) {
-                    Text("Probealarm", fontSize = 18.sp, fontWeight = FontWeight.Bold)
-                }
-            }
-
-            Text(
-                text = stringResource(R.string.over_license),
-                style = MaterialTheme.typography.bodySmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
+        when (view) {
+            View.Home -> HomeContent(state, store, scope) { view = View.Setup }
+            View.Setup -> AmpelScreen(onBack = { view = View.Home })
         }
+    }
+}
+
+private enum class View { Home, Setup }
+
+@androidx.compose.runtime.Composable
+private fun HomeContent(
+    state: de.ridemybyte.augenauf.core.AppState,
+    store: AppStateStore,
+    scope: CoroutineScope,
+    onSetup: () -> Unit,
+) {
+    var probeNachricht by remember { mutableStateOf<String?>(null) }
+    val context = LocalContext.current
+
+    Column(
+        modifier = Modifier
+            .fillMaxSize()
+            .padding(20.dp)
+            .verticalScroll(androidx.compose.foundation.rememberScrollState()),
+        verticalArrangement = Arrangement.spacedBy(16.dp),
+    ) {
+        Text(
+            text = "Augenauf",
+            style = MaterialTheme.typography.headlineMedium,
+            fontWeight = FontWeight.Bold,
+            color = MaterialTheme.colorScheme.onBackground,
+        )
+
+        // Nächste Aufstehzeit
+        val next = state.patterns
+            .filter { it.aktivAm(java.time.LocalDate.now()) }
+            .sortedBy { it.sollLocalTime() }
+            .firstOrNull()
+        NextWakeCard(next, state.patterns.isEmpty())
+
+        // Muster-Liste
+        state.patterns.forEach { m -> PatternCard(m) }
+
+        // Aktionen
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            Button(
+                onClick = {
+                    scope.launch {
+                        val now = ZonedDateTime.now()
+                        val ziel = now.plusMinutes(1)
+                        val scheduler = AlarmScheduler(context)
+                        val ok = scheduler.planeProbeAlarm(ziel, "probe")
+                        probeNachricht = if (ok) {
+                            "Probealarm geplant für ${ziel.format(java.time.format.DateTimeFormatter.ofPattern("HH:mm"))}"
+                        } else {
+                            "Probealarm konnte nicht geplant werden (exakte Alarme prüfen)"
+                        }
+                    }
+                },
+                modifier = Modifier.weight(1f).height(64.dp),
+            ) {
+                Text("Probealarm", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
+                onClick = onSetup,
+                modifier = Modifier.weight(1f).height(64.dp),
+            ) {
+                Text("Einrichten", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+        }
+
+        probeNachricht?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) }
+
+        Text(
+            text = "AGPL-3.0-or-later: Quelle unter https://github.com/RideMyByte/augenauf",
+            style = MaterialTheme.typography.bodySmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }
 
@@ -114,18 +146,16 @@ private fun NextWakeCard(nachsteMuster: Muster?, leere: Boolean) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
-            .wrapContentHeight()
-            .clip(RoundedCornerShape(20.dp))
             .border(2.dp, MaterialTheme.colorScheme.primary, RoundedCornerShape(20.dp))
             .background(MaterialTheme.colorScheme.surfaceVariant),
         shape = RoundedCornerShape(20.dp),
     ) {
         Column(
             modifier = Modifier.padding(24.dp),
-            horizontalAlignment = androidx.compose.ui.Alignment.CenterHorizontally,
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
             Text(
-                text = stringResource(R.string.home_next_wake),
+                text = "Nächste Aufstehzeit",
                 style = MaterialTheme.typography.titleMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -134,10 +164,10 @@ private fun NextWakeCard(nachsteMuster: Muster?, leere: Boolean) {
                 Text(
                     text = "– –:– –",
                     style = MaterialTheme.typography.displayLarge,
-                    color = MaterialTheme.colorScheme.onBackground,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
                 Text(
-                    text = stringResource(R.string.home_no_pattern),
+                    text = "Noch kein Muster angelegt",
                     style = MaterialTheme.typography.titleSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -172,7 +202,7 @@ private fun PatternCard(m: Muster) {
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(20.dp),
-            verticalAlignment = androidx.compose.ui.Alignment.CenterVertically,
+            verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(
                 text = m.name,

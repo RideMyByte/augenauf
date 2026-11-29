@@ -53,6 +53,10 @@
             android:exported="false" />
 
         <receiver
+            android:name=".service.AlarmReceiver"
+            android:exported="false" />
+
+        <receiver
             android:name=".service.BootCompletedReceiver"
             android:exported="false">
             <intent-filter>
