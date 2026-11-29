@@ -45,7 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
-private enum class View { Home, Setup, Editor, Statistik }
+private enum class View { Home, Setup, Editor, Statistik, HA }
 
 @Composable
 fun HomeScreen(store: AppStateStore) {
@@ -83,10 +83,15 @@ fun HomeScreen(store: AppStateStore) {
                     view = View.Home
                 },
                 onStatistik = { view = View.Statistik },
-                onÜber = { /* Über-Screen */ },
+                onHA = { view = View.HA },
+                onÜber = { view = View.Home },
             )
             View.Setup -> AmpelScreen(onBack = { view = View.Home })
             View.Statistik -> de.ridemybyte.augenauf.ui.statistik.StatistikScreen(
+                store = store,
+                onBack = { view = View.Home },
+            )
+            View.HA -> de.ridemybyte.augenauf.ui.ha.HASettingsScreen(
                 store = store,
                 onBack = { view = View.Home },
             )
@@ -120,6 +125,7 @@ private fun HomeContent(
     onSpeichern: (Muster) -> Unit,
     onAbbrechenEdit: () -> Unit,
     onStatistik: () -> Unit,
+    onHA: () -> Unit,
     onÜber: () -> Unit,
 ) {
     var probeNachricht by remember { mutableStateOf<String?>(null) }
@@ -198,9 +204,9 @@ private fun HomeContent(
                 modifier = Modifier.weight(1f).height(48.dp),
             ) { Text("Statistik", fontSize = 16.sp) }
             OutlinedButton(
-                onClick = onÜber,
+                onClick = onHA,
                 modifier = Modifier.weight(1f).height(48.dp),
-            ) { Text("Über", fontSize = 16.sp) }
+            ) { Text("HA", fontSize = 16.sp) }
         }
 
         Text(

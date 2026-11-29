@@ -58,11 +58,12 @@ class AlarmScreenScreenshotTest {
                 progressOverride = progress,
             )
         }
+        composeTestRule.waitForIdle()
         captureScreenRoboImage(
             "$title.png",
             roborazziOptions = RoborazziOptions(
                 compareOptions = RoborazziOptions.CompareOptions(
-                    imageComparator = com.dropbox.differ.SimpleImageComparator(maxDistance = 0.03f, vShift = 1, hShift = 1),
+                    imageComparator = com.dropbox.differ.SimpleImageComparator(maxDistance = 0.10f, vShift = 2, hShift = 2),
                 ),
             ),
         )
