@@ -175,6 +175,82 @@ fun MusterEditorScreen(
             }
         }
 
+        // Audio-Quelle
+        SectionCard("Audio-Quelle") {
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(
+                    checked = state.radioAktiv,
+                    onCheckedChange = {
+                        state = state.copy(
+                            radioAktiv = it,
+                            radioFavoriten = if (it && state.radioFavoriten.isEmpty()) listOf("WDR 5") else state.radioFavoriten,
+                        )
+                    },
+                )
+                Text("Radio als Tonquelle", fontSize = 18.sp)
+            }
+            Spacer(Modifier.height(8.dp))
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+            ) {
+                Checkbox(
+                    checked = state.mediaPlayerAktiv,
+                    onCheckedChange = { state = state.copy(mediaPlayerAktiv = it) },
+                )
+                Text("HA-Media-Player als Tonquelle", fontSize = 18.sp)
+            }
+            if (state.mediaPlayerAktiv) {
+                Spacer(Modifier.height(8.dp))
+                TextField(
+                    value = state.mediaPlayerAuswahl ?: "",
+                    onValueChange = { state = state.copy(mediaPlayerAuswahl = it.ifBlank { null }) },
+                    label = { Text("media_player.* (z. B. media_player.lautsprecher)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    singleLine = true,
+                )
+            }
+            Spacer(Modifier.height(12.dp))
+            if (state.radioAktiv) {
+                Text(
+                    text = "Radio-Favoriten (Suchbegriff):",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
+                state.radioFavoriten.forEachIndexed { index, fav ->
+                    TextField(
+                        value = fav,
+                        onValueChange = { newVal ->
+                            val newFavs = state.radioFavoriten.toMutableList()
+                            newFavs[index] = newVal
+                            state = state.copy(radioFavoriten = newFavs)
+                        },
+                        label = { Text("Favorit ${index + 1}") },
+                        modifier = Modifier.fillMaxWidth(),
+                        singleLine = true,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                }
+                Button(
+                    onClick = {
+                        state = state.copy(radioFavoriten = state.radioFavoriten + "WDR 5")
+                    },
+                    modifier = Modifier.fillMaxWidth().height(48.dp),
+                ) {
+                    Text("+ Favorit (WDR 5)", fontSize = 16.sp)
+                }
+            }
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Lokale Melodie ist immer der Fallback — niemals still.",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+        }
+
         // Snooze nach Soll
         SectionCard("Snooze nach Soll-Zeit") {
             Row(horizontalArrangement = Arrangement.spacedBy(16.dp), modifier = Modifier.fillMaxWidth()) {
