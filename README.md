@@ -1,8 +1,8 @@
 # 👁 Augenauf
 
-**Android-Wecker für Menschen mit Sehschwäche** — planbar in Minuten, mit auf-und-ab-klugem Muster, laut, NFC für wichtige Tage.
+**Android-Wecker für Menschen mit Sehschwäche** — Muster statt Einzelwecker, große Anzeigen, Sprachausgabe, NFC für wichtige Tage.
 
-Augenauf ist ein lokaler Android-Wecker (Kotlin + Jetpack Compose, Material 3), der Muster statt 30 einzelner Einzelwecker anbietet. Er spricht die Aktion laut aus, vibrates verschieden für Schlummern und Beenden, schaltet Display/LED/Home-Assistant-Lampe ein, und hat einen Wach-Check.
+Augenauf ist ein lokaler Android-Wecker (Kotlin + Jetpack Compose, Material 3), der Muster statt 30 einzelner Einzelwecker anbietet. Die App spricht Aktionen laut aus, unterscheidet Vibrationsmuster für Schlummern und Beenden, schaltet Display/LED/Home-Assistant-Lampe ein und hat einen Wach-Check.
 
 ## Zweck
 
@@ -38,7 +38,7 @@ Werden auf der Releases-Seite mit der APK angehängt (für Obtainium u. ä.).
 
 ## Build (lokal)
 
-Gesuch-Vorbedingung: JDK 17+, Android SDK (compileSdk 37.0), sonst via GitHub Actions.
+Voraussetzungen: JDK 17+, Android SDK (compileSdk 37.0). Alternativermaßen läuft der Build in GitHub Actions (CI).
 
 ```bash
 ./gradlew lint testDebugUnitTest assembleDebug
@@ -67,8 +67,8 @@ Wichtiger-Tag im Muster → Beenden nur per Registriertem NFC-Tag. Schlummern bl
 ## Barrierefreiheit (Kernfunktion)
 
 - **Unterschiedliche Gesten** — Schlummern: großes Tippen oben / Lautstärketaste · Beenden: lange drücken (~2 s) mit Füllanimation + Vibration
-- **Sprachausgabe** nach jeder Aktion (abschaltbar, eigene Lautstärke)
-- **Große Uhrzeit** (displayLarge, volle Breite, hoher Kontrast)
+- **Sprachausgabe** nach jeder Aktion (abschaltbar)
+- **Große Uhrzeit** (volle Breite, hoher Kontrast)
 - **Dringlichkeitsfarbe** als Verlauf (Grün→Gelb→Rot, altern. Skala), plus Helligkeit/Sättigung und großer Text "noch Xm" / "JETZT AUFSTEHEN"
 - **Kontrastverhältnis** wird berechnet (WCAG, unit-getestet)
 - **Blendschutz** — Hintergrundhelligkeit steigt mit Fortschritt, nie schlagartig grell
