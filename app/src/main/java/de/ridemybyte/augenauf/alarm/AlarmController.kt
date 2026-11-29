@@ -206,5 +206,10 @@ class AlarmController(
         }
     }
 
+    /** Sprache direkt ausgeben (z. B. NFC-Notausstieg-Warnung). */
+    fun sprech(text: String) {
+        try { ttsHelper.speak(text) } catch (_: Exception) {}
+    }
+
     data class AlarmPhaseChange(val machine: de.ridemybyte.augenauf.core.AlarmMachineState, val soundOn: Boolean, val soundPlayed: Boolean)
 }

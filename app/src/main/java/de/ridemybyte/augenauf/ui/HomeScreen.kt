@@ -45,7 +45,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
-private enum class View { Home, Setup, Editor }
+private enum class View { Home, Setup, Editor, Statistik }
 
 @Composable
 fun HomeScreen(store: AppStateStore) {
@@ -82,8 +82,14 @@ fun HomeScreen(store: AppStateStore) {
                     editiertMuster = null
                     view = View.Home
                 },
+                onStatistik = { view = View.Statistik },
+                onÜber = { /* Über-Screen */ },
             )
             View.Setup -> AmpelScreen(onBack = { view = View.Home })
+            View.Statistik -> de.ridemybyte.augenauf.ui.statistik.StatistikScreen(
+                store = store,
+                onBack = { view = View.Home },
+            )
             View.Editor -> editiertMuster?.let { muster ->
                 MusterEditorScreen(
                     muster = muster,
@@ -113,6 +119,8 @@ private fun HomeContent(
     onEditMuster: (Muster) -> Unit,
     onSpeichern: (Muster) -> Unit,
     onAbbrechenEdit: () -> Unit,
+    onStatistik: () -> Unit,
+    onÜber: () -> Unit,
 ) {
     var probeNachricht by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
@@ -180,6 +188,20 @@ private fun HomeContent(
         }
 
         probeNachricht?.let { Text(text = it, style = MaterialTheme.typography.bodyLarge, color = MaterialTheme.colorScheme.primary) }
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = onStatistik,
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("Statistik", fontSize = 16.sp) }
+            OutlinedButton(
+                onClick = onÜber,
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("Über", fontSize = 16.sp) }
+        }
 
         Text(
             text = "AGPL-3.0-or-later: Quelle unter https://github.com/RideMyByte/augenauf",

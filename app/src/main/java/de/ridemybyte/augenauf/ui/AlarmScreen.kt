@@ -52,6 +52,7 @@ import de.ridemybyte.augenauf.core.warmWeisseFarbe
 import de.ridemybyte.augenauf.core.textFarbe
 import de.ridemybyte.augenauf.core.atemHelligkeit
 import de.ridemybyte.augenauf.core.blendschutzHelligkeit
+import androidx.compose.runtime.produceState
 import kotlinx.coroutines.delay
 import java.time.LocalTime
 import java.time.ZonedDateTime
@@ -181,6 +182,77 @@ private fun Color.luminance(): Float {
 }
 
 @Composable
+private fun NotausstiegFläche(
+    controller: AlarmController?,
+    textClr: Color,
+    onEnd: () -> Unit,
+) {
+    val wichtigInteraction = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val isPressed by wichtigInteraction.collectIsPressedAsState()
+    var holdProgress by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            val start = System.currentTimeMillis()
+            var warnGegeben15 = false
+            var warnGegeben30 = false
+            while (System.currentTimeMillis() - start < 60_000) {
+                delay(100)
+                val elapsed = System.currentTimeMillis() - start
+                holdProgress = (elapsed / 60_000f).coerceIn(0f, 1f)
+                if (elapsed >= 15_000 && !warnGegeben15) {
+                    warnGegeben15 = true
+                    controller?.sprech("Achtung. NFC-Notausstieg. Noch 45 Sekunden zum Beenden.")
+                }
+                if (elapsed >= 45_000 && !warnGegeben30) {
+                    warnGegeben30 = true
+                    controller?.sprech("Fast fertig. Noch 15 Sekunden bleiben.")
+                }
+                if (elapsed >= 60_000) {
+                    controller?.sprech("Notausstieg. Wecker endet ohne NFC-Tag.")
+                    onEnd()
+                    return@LaunchedEffect
+                }
+            }
+        } else {
+            holdProgress = 0f
+        }
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxWidth()
+            .height(180.dp)
+            .clip(RoundedCornerShape(20.dp))
+            .border(4.dp, textClr, RoundedCornerShape(20.dp))
+            .background(textClr.copy(alpha = 0.12f + holdProgress * 0.5f))
+            .combinedClickable(
+                interactionSource = wichtigInteraction,
+                indication = null,
+                enabled = true,
+                onClick = { },
+                onLongClick = { },
+            ),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(horizontalAlignment = Alignment.CenterHorizontally) {
+            Text(
+                text = if (holdProgress >= 1f) "BEENDET" else "FAHREN",
+                style = MaterialTheme.typography.headlineMedium,
+                fontWeight = FontWeight.Bold,
+                color = textClr,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                text = "Notausstieg 60 s halten",
+                style = MaterialTheme.typography.bodyMedium,
+                color = textClr.copy(alpha = 0.8f),
+            )
+        }
+    }
+}
+
+@Composable
 private fun BottomBeendenFläche(
     controller: AlarmController?,
     pattern: Muster?,
@@ -247,9 +319,16 @@ private fun BottomBeendenFläche(
 
         if (wichtig) {
             Text(
-                text = "NFC-Tag scannen zum Beenden",
+                text = "NFC-Tag scannen oder Notausstieg (60 s halten)",
                 style = MaterialTheme.typography.bodySmall,
                 color = textClr.copy(alpha = 0.8f),
+            )
+            NotausstiegFläche(
+                controller = controller,
+                textClr = textClr,
+                onEnd = {
+                    onSecondPhase()
+                },
             )
         } else if (zeigBestaetigung || confirmVorlauf) {
             Button(

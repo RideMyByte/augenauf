@@ -46,6 +46,18 @@
             android:configChanges="screenSize|screenLayout|keyboardHidden"
             android:label="@string/app_name" />
 
+        <receiver
+            android:name=".widget.AugenaufWidgetProvider"
+            android:exported="true"
+            android:label="@string/app_name">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data
+                android:name="android.appwidget.provider"
+                android:resource="@xml/appwidget_info" />
+        </receiver>
+
         <service
             android:name=".service.AlarmService"
             android:foregroundServiceType="systemExempted"
@@ -55,6 +67,15 @@
         <receiver
             android:name=".service.AlarmReceiver"
             android:exported="false" />
+
+        <receiver
+            android:name=".service.EinschlafReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="de.ridemybyte.augenauf.SCHLUFFN_ABENDE" />
+                <action android:name="de.ridemybyte.augenauf.SPAETE_ERINNERN" />
+            </intent-filter>
+        </receiver>
 
         <receiver
             android:name=".service.BootCompletedReceiver"

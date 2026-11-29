@@ -24,5 +24,20 @@ class MainActivity : ComponentActivity() {
         setContent {
             HomeScreen(store = store)
         }
+
+        // Einschlaf-Erinnerung planen
+        CoroutineScope(Dispatchers.IO).launch {
+            try {
+                val appState = store.get()
+                val s = appState.settings
+                if (s.schlofErinnerungAktiv) {
+                    val muster = appState.patterns.firstOrNull() ?: return@launch
+                    val scheduler = de.ridemybyte.augenauf.alarm.EinschlafScheduler(this@MainActivity)
+                    scheduler.planeEinschlafen(muster, s.schlofErinnerungSchlafdauerMin, s.schlofErinnerungPufferMin, s.schlofErinnerungAnSollBezug)
+                }
+            } catch (e: Exception) {
+                android.util.Log.w("MainActivity", "Einschlaf-Erinnerung nicht planbar: ${e.message}")
+            }
+        }
     }
 }
