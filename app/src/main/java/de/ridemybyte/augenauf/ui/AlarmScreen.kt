@@ -3,49 +3,307 @@
 
 package de.ridemybyte.augenauf.ui
 
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.runtime.collectAsState
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.wrapContentHeight
-import androidx.compose.foundation.layout.wrapContentSize
-import androidx.compose.material3.Text
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Button
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableLongStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import de.ridemybyte.augenauf.alarm.AlarmController
+import de.ridemybyte.augenauf.core.AlarmPhase
+import de.ridemybyte.augenauf.core.AppSettings
+import de.ridemybyte.augenauf.core.Farbskala
+import de.ridemybyte.augenauf.core.Muster
+import de.ridemybyte.augenauf.core.dringlichkeitsFarbe
+import de.ridemybyte.augenauf.core.warmWeisseFarbe
+import de.ridemybyte.augenauf.core.textFarbe
+import de.ridemybyte.augenauf.core.atemHelligkeit
+import de.ridemybyte.augenauf.core.blendschutzHelligkeit
+import kotlinx.coroutines.delay
+import java.time.LocalTime
+import java.time.ZonedDateTime
+import java.time.format.DateTimeFormatter
 
-@androidx.compose.runtime.Composable
-fun AlarmScreen() {
-    androidx.compose.material3.Surface(
-        modifier = Modifier.fillMaxSize(),
-        color = MaterialTheme.colorScheme.background,
-    ) {
+@Composable
+fun AlarmScreen(
+    controller: AlarmController?,
+    pattern: Muster?,
+    settings: AppSettings?,
+    nfcAktiv: Boolean,
+) {
+    var now by remember { mutableStateOf(ZonedDateTime.now()) }
+    LaunchedEffect(key1 = true) {
+        while (true) {
+            delay(1000)
+            now = ZonedDateTime.now()
+        }
+    }
+
+    val soll = pattern?.sollLocalTime() ?: LocalTime.of(8, 0)
+    val vorlaufMin = pattern?.vorlaufMin ?: 30
+    val startMin = (soll.hour * 60 + soll.minute - vorlaufMin).coerceAtLeast(0)
+    val start = LocalTime.of(startMin / 60, startMin % 60)
+
+    val vorlaufStart = java.time.LocalDateTime.of(now.toLocalDate(), start)
+    val sollDateTime = java.time.LocalDateTime.of(now.toLocalDate(), soll)
+    val jetzt = now.toLocalDateTime()
+    val gesamm = java.time.Duration.between(vorlaufStart, sollDateTime).toMinutes().toFloat().coerceAtLeast(1f)
+    val vergangen = java.time.Duration.between(vorlaufStart, jetzt).toMinutes().toFloat()
+    val progress = (vergangen / gesamm).coerceIn(0f, 1f)
+
+    val istSollErreicht = !jetzt.isBefore(sollDateTime)
+
+    // Zustand des Controllers (zur Anzeige)
+    val phase = controller?.machine?.state?.phase ?: AlarmPhase.GEPLANT
+    val istVorlaufPhase = phase == AlarmPhase.VORLAUF_KLINGELT ||
+        phase == AlarmPhase.VORLAUF_SCHLUMMERT ||
+        phase == AlarmPhase.GEPLANT ||
+        phase == AlarmPhase.VORLAUF_BEENDET_WARTET_SOLL
+
+    // Farbe
+    val skala = settings?.farbeSkala ?: Farbskala.GRUEN_GELB_ROT
+    val bgColor = wertZuColor(
+        when {
+            istVorlaufPhase && !istSollErreicht -> dringlichkeitsFarbe(progress, skala)
+            istSollErreicht -> dringlichkeitsFarbe(1f, skala)
+            else -> warmWeisseFarbe(atemHelligkeit(progress, true))
+        }
+    )
+    val textClr = textColorFor(bgColor)
+
+    val restMin = (gesamm * (1f - progress)).toInt()
+    val dringlichText = when {
+        istSollErreicht -> "JETZT AUFSTEHEN"
+        else -> "noch $restMin min"
+    }
+
+    var confirmVorlauf by remember { mutableStateOf(false) }
+
+    Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {
         Column(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(24.dp),
-            verticalArrangement = Arrangement.Center,
-            horizontalAlignment = Alignment.CenterHorizontally,
+            modifier = Modifier.fillMaxSize().padding(24.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
         ) {
-            Text(
-                text = "00:00",
-                style = MaterialTheme.typography.displayLarge,
-                fontWeight = FontWeight.Bold,
-                color = MaterialTheme.colorScheme.onBackground,
+            // 70% oben → Klick → Schlummern
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .fillMaxHeight(0.65f)
+                    .pointerInput(Unit) {
+                        detectTapGestures(onTap = { controller?.schlummern() })
+                    },
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
+                        style = MaterialTheme.typography.displayLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = textClr,
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Text(
+                        text = dringlichText,
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = textClr,
+                    )
+                }
+            }
+
+            // 30% unten → Beenden
+            BottomBeendenFläche(
+                controller = controller,
+                pattern = pattern,
+                textClr = textClr,
+                nfcAktiv = nfcAktiv,
+                istSollErreicht = istSollErreicht,
+                beforeSoll = !istSollErreicht && istVorlaufPhase,
+                confirmVorlauf = confirmVorlauf,
+                onFirstPhase = { confirmVorlauf = true },
+                onSecondPhase = {
+                    confirmVorlauf = false
+                    if (istVorlaufPhase && !istSollErreicht) {
+                        // Vorlauf beenden – Soll bleibt aktiv
+                        controller?.vorlaufEndeBestaetigt(alles = false)
+                    } else {
+                        // Nach Soll oder alles beenden
+                        controller?.beenden(alles = true)
+                    }
+                },
             )
-            Spacer(Modifier.height(16.dp))
+        }
+    }
+}
+
+private fun wertZuColor(farbe: de.ridemybyte.augenauf.core.Farbe): Color =
+    Color(farbe.r, farbe.g, farbe.b)
+
+private fun textColorFor(bg: Color): Color =
+    if (bg.luminance() > 0.5f) Color.Black else Color.White
+
+private fun Color.luminance(): Float {
+    fun lin(c: Float): Float = if (c <= 0.03928f) c / 12.92f else Math.pow((c.toDouble() + 0.055) / 1.055, 2.4).toFloat()
+    return 0.2126f * lin(this.red) + 0.7152f * lin(this.green) + 0.0722f * lin(this.blue)
+}
+
+@Composable
+private fun BottomBeendenFläche(
+    controller: AlarmController?,
+    pattern: Muster?,
+    textClr: Color,
+    nfcAktiv: Boolean,
+    istSollErreicht: Boolean,
+    beforeSoll: Boolean,
+    confirmVorlauf: Boolean,
+    onFirstPhase: () -> Unit,
+    onSecondPhase: () -> Unit,
+) {
+    val wichtig = pattern?.wichtigTag == true && nfcAktiv
+    var zeigBestaetigung by remember { mutableStateOf(false) }
+
+    val interactionSource = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
+    var holdProgress by remember { mutableStateOf(0f) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            val startTime = System.currentTimeMillis()
+            while (System.currentTimeMillis() - startTime < 2000) {
+                delay(50)
+                holdProgress = ((System.currentTimeMillis() - startTime) / 2000f).coerceIn(0f, 1f)
+            }
+        } else {
+            holdProgress = 0f
+        }
+    }
+
+    // Klick-Bestätigung
+    val onLongPress: () -> Unit = {
+        if (wichtig) {
+            // Wichtig-Tag: NFC entscheidet das Beenden
+        } else if (beforeSoll && !confirmVorlauf && !zeigBestaetigung) {
+            zeigBestaetigung = true
+            onFirstPhase()
+        } else {
+            onSecondPhase()
+        }
+    }
+
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .fillMaxHeight()
+            .padding(vertical = 8.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(14.dp),
+    ) {
+        Text(
+            text = when {
+                wichtig -> "Wichtiger Tag — nur per NFC-Tag"
+                confirmVorlauf || zeigBestaetigung -> "Sicher? Vorlauf endet, die Soll-Zeit bleibt aktiv"
+                beforeSoll -> "Vorlauf — nur mit Bestätigung beenden"
+                istSollErreicht -> "JETZT AUFSTEHEN"
+                else -> "Beenden"
+            },
+            style = MaterialTheme.typography.titleMedium,
+            fontWeight = FontWeight.Bold,
+            color = textClr,
+            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        )
+
+        if (wichtig) {
             Text(
-                text = "Wecker",
-                style = MaterialTheme.typography.headlineMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                text = "NFC-Tag scannen zum Beenden",
+                style = MaterialTheme.typography.bodySmall,
+                color = textClr.copy(alpha = 0.8f),
             )
+        } else if (zeigBestaetigung || confirmVorlauf) {
+            Button(
+                onClick = {
+                    zeigBestaetigung = false
+                    onSecondPhase()
+                },
+                modifier = Modifier.fillMaxWidth().height(80.dp),
+                colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                    containerColor = textClr,
+                    contentColor = Color.Black,
+                ),
+            ) {
+                Text("BESTÄTIGEN", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+            }
+            Text(
+                text = "Abbrechen",
+                style = MaterialTheme.typography.bodySmall,
+                color = textClr.copy(alpha = 0.6f),
+                modifier = Modifier.clickable { zeigBestaetigung = false; onFirstPhase() },
+            )
+        } else {
+            // Long-press area with fill animation
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(180.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(4.dp, textClr, RoundedCornerShape(20.dp))
+                    .background(textClr.copy(alpha = 0.12f + holdProgress * 0.5f))
+                    .combinedClickable(
+                        interactionSource = interactionSource,
+                        indication = null,
+                        enabled = !wichtig,
+                        onClick = { },
+                        onLongClick = onLongPress,
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    Text(
+                        text = "BEENDEN",
+                        style = MaterialTheme.typography.headlineMedium,
+                        fontWeight = FontWeight.Bold,
+                        color = textClr,
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "halten 2 Sekunden",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = textClr.copy(alpha = 0.8f),
+                    )
+                }
+            }
         }
     }
 }

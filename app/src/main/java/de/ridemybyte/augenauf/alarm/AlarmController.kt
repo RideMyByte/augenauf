@@ -1,0 +1,158 @@
+// Copyright (C) 2026 RideMyByte
+// SPDX-License-Identifier: AGPL-3.0-or-later
+
+package de.ridemybyte.augenauf.alarm
+
+import android.content.Context
+import android.util.Log
+import de.ridemybyte.augenauf.core.AlarmEvent
+import de.ridemybyte.augenauf.core.AlarmMachine
+import de.ridemybyte.augenauf.core.MachineOutcome
+import de.ridemybyte.augenauf.core.Muster
+import de.ridemybyte.augenauf.core.Vibration
+import java.time.ZonedDateTime
+
+/**
+ * Koordiniert den Alarm: Zustandsautomat, Tonquelle (mit Fallback), Vibration, TTS, Licht.
+ * WICHTIG: Keine Ausnahmen hier dürfen den Alarm töten – jedes Modul passiert ein try/catch + Fallback.
+ */
+class AlarmController(
+    internal val context: Context,
+    private val pattern: Muster,
+    private val soundEngine: de.ridemybyte.augenauf.audio.SoundEngine,
+    private val ttsHelper: de.ridemybyte.augenauf.audio.TtsHelper,
+    private val vibrationHelper: de.ridemybyte.augenauf.audio.VibrationHelper,
+    val torchController: de.ridemybyte.augenauf.light.TorchController,
+    private val settings: de.ridemybyte.augenauf.core.AppSettings,
+) {
+
+    companion object {
+        private const val TAG = "AlarmController"
+    }
+
+    val machine = AlarmMachine(
+        de.ridemybyte.augenauf.core.AlarmMachineState(
+            de.ridemybyte.augenauf.core.AlarmPhase.GEPLANT,
+            maxSnoozeNachSoll = pattern.snoozeNachSollMax,
+        )
+    )
+
+    val reize: List<de.ridemybyte.augenauf.core.GeplanterReiz> =
+        de.ridemybyte.augenauf.core.planeMuster(pattern, ZonedDateTime.now().toLocalDate()) ?: emptyList()
+
+    var currentReizIndex: Int = 0
+        private set
+
+    /** Nach vorlauf startet Ton schrittweise lauter (Volume-Kurve). */
+    fun spieleSound() {
+        val reiz = aktuelReiz() ?: return
+        try {
+            soundEngine.playMelodie(reiz.lautstaerke)
+        } catch (_: Exception) {
+            try { soundEngine.playMelodie(1f) } catch (_: Exception) { }
+        }
+    }
+
+    fun stoppSound() {
+        try { soundEngine.stop() } catch (_: Exception) { }
+    }
+
+    private fun aktuelReiz(): de.ridemybyte.augenauf.core.GeplanterReiz? {
+        return reize.firstOrNull { it.zeit.isAfter(ZonedDateTime.now().withNano(0)) }
+            ?: reize.lastOrNull()
+    }
+
+    /** Trigger: ein Reiz (Vorlauf oder Soll) wird ausgelöst. */
+    fun handleReiz(istSoll: Boolean): AlarmPhaseChange {
+        val machine = this.machine
+        val outcome = when (val phase = machine.state.phase) {
+            de.ridemybyte.augenauf.core.AlarmPhase.GEPLANT,
+            de.ridemybyte.augenauf.core.AlarmPhase.VORLAUF_SCHLUMMERT ->
+                if (istSoll) machine.advance(AlarmEvent.REIZ_SOLL)
+                else machine.advance(AlarmEvent.REIZ_VORLAUF)
+            else -> machine.advance(if (istSoll) AlarmEvent.REIZ_SOLL else AlarmEvent.REIZ_VORLAUF)
+        }
+        return when (outcome) {
+            is MachineOutcome.Ok -> {
+                if (outcome.soundOn) spieleSound()
+                outcome.vibrate.let { runCatching { vibrationHelper.trigger(it) } }
+                outcome.tts?.let { ttsHelper.speak(it) }
+                AlarmPhaseChange(machine.state, outcome.soundOn, spieleSoundErgebnis())
+            }
+            is MachineOutcome.Nop -> AlarmPhaseChange(machine.state, soundOn = machine.state.phase == de.ridemybyte.augenauf.core.AlarmPhase.VORLAUF_KLINGELT ||
+                machine.state.phase == de.ridemybyte.augenauf.core.AlarmPhase.SOLL_KLINGELT, soundPlayed = false)
+            is MachineOutcome.Err -> AlarmPhaseChange(machine.state, soundOn = false, soundPlayed = false)
+        }
+    }
+
+    private fun spieleSoundErgebnis(): Boolean = true
+
+    /** Trigger: Vorlauf-Ende bestätigt – Soll bleibt aktiv. */
+    fun vorlaufEndeBestaetigt(alles: Boolean = false) {
+        val outcome = if (alles) machine.advance(AlarmEvent.BEENDEN_ALLES) else machine.advance(AlarmEvent.BEENDEN_VORLAUF)
+        if (outcome is MachineOutcome.Ok) {
+            stoppSound()
+            try { vibrationHelper.trigger((outcome as? MachineOutcome.Ok)?.vibrate ?: Vibration.LONG) } catch (_: Exception) { }
+            (outcome as? MachineOutcome.Ok)?.tts?.let { ttsHelper.speak(it) }
+        }
+    }
+
+    /** Trigger: Schlummern (nach Soll oder vor Soll). */
+    fun schlummern() {
+        val outcome = machine.advance(AlarmEvent.SCHLUMMERN)
+        if (outcome is MachineOutcome.Ok) {
+            stoppSound()
+            try { vibrationHelper.trigger(outcome.vibrate) } catch (_: Exception) {}
+            outcome.tts?.let { ttsHelper.speak(it) }
+        } else if (outcome is MachineOutcome.Err) {
+            try { vibrationHelper.trigger(Vibration.SHORT) } catch (_: Exception) {}
+            outcome.tts?.let { ttsHelper.speak(it) }
+        }
+    }
+
+    /** Trigger: Schlummer-Timer abgelaufen – klingen wieder. */
+    fun snoozeTimerAbgelaufen() {
+        val outcome = machine.advance(AlarmEvent.SNOOZE_ENDE_ABGElaufen)
+        if (outcome is MachineOutcome.Ok) {
+            spieleSound()
+            try { vibrationHelper.trigger(outcome.vibrate) } catch (_: Exception) {}
+            outcome.tts?.let { ttsHelper.speak(it) }
+        }
+    }
+
+    /** Trigger: Vollständig beenden (mit Bestätigung). */
+    fun beenden(alles: Boolean) {
+        val outcome = if (alles) machine.advance(AlarmEvent.BEENDEN_ALLES) else machine.advance(AlarmEvent.BEENDEN_ALLES)
+        stoppSound()
+        try { vibrationHelper.trigger(Vibration.LONG) } catch (_: Exception) {}
+        (outcome as? MachineOutcome.Ok)?.tts?.let { ttsHelper.speak(it) }
+        try { torchController.turnOffTorch() } catch (_: Exception) {}
+    }
+
+    /** Trigger: Wach-Check startet. */
+    fun wachCheckStartet() {
+        val outcome = machine.advance(AlarmEvent.WACH_CHECK_STARTET)
+        if (outcome is MachineOutcome.Ok) {
+            outcome.tts?.let { ttsHelper.speak(it) }
+        }
+    }
+
+    fun wachCheckBestaetigt() {
+        val outcome = machine.advance(AlarmEvent.WACH_BESTAETIGT)
+        if (outcome is MachineOutcome.Ok) {
+            outcome.tts?.let { ttsHelper.speak(it) }
+            try { vibrationHelper.trigger(outcome.vibrate) } catch (_: Exception) {}
+        }
+    }
+
+    fun wachCheckTimeout() {
+        val outcome = machine.advance(AlarmEvent.WACH_TIMEOUT)
+        if (outcome is MachineOutcome.Ok) {
+            spieleSound()
+            try { vibrationHelper.trigger(outcome.vibrate) } catch (_: Exception) {}
+            outcome.tts?.let { ttsHelper.speak(it) }
+        }
+    }
+
+    data class AlarmPhaseChange(val machine: de.ridemybyte.augenauf.core.AlarmMachineState, val soundOn: Boolean, val soundPlayed: Boolean)
+}
