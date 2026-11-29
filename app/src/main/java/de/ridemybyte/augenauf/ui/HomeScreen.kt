@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 import android.content.Intent
 
-private enum class View { Home, Setup, Editor, Statistik, HA, NFC }
+private enum class View { Home, Setup, Editor, Statistik, HA, NFC, Einstellungen }
 
 @Composable
 fun HomeScreen(store: AppStateStore) {
@@ -87,6 +87,7 @@ fun HomeScreen(store: AppStateStore) {
                 onStatistik = { view = View.Statistik },
                 onHA = { view = View.HA },
                 onNFC = { view = View.NFC },
+                onEinstellungen = { view = View.Einstellungen },
                 onÜber = { view = View.Home },
             )
             View.Setup -> AmpelScreen(onBack = { view = View.Home })
@@ -99,6 +100,10 @@ fun HomeScreen(store: AppStateStore) {
                 onBack = { view = View.Home },
             )
             View.NFC -> de.ridemybyte.augenauf.ui.nfc.NfcTagsScreen(
+                store = store,
+                onBack = { view = View.Home },
+            )
+            View.Einstellungen -> de.ridemybyte.augenauf.ui.settings.EinstellungenScreen(
                 store = store,
                 onBack = { view = View.Home },
             )
@@ -135,6 +140,7 @@ private fun HomeContent(
     onStatistik: () -> Unit,
     onHA: () -> Unit,
     onNFC: () -> Unit,
+    onEinstellungen: () -> Unit,
     onÜber: () -> Unit,
 ) {
     var probeNachricht by remember { mutableStateOf<String?>(null) }
@@ -238,6 +244,10 @@ private fun HomeContent(
                 onClick = onNFC,
                 modifier = Modifier.weight(1f).height(48.dp),
             ) { Text("NFC", fontSize = 16.sp) }
+            OutlinedButton(
+                onClick = onEinstellungen,
+                modifier = Modifier.weight(1f).height(48.dp),
+            ) { Text("⚙", fontSize = 16.sp) }
         }
 
         // Export/Import
