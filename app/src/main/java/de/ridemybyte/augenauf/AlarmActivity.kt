@@ -216,10 +216,16 @@ class AlarmActivity : ComponentActivity() {
     private fun onTagDiscovered(tag: String) {
         val m = muster ?: return
         if (m.wichtigTag) {
-            // Wichtig-Tag: nur NFC beenden
-            ctrl.beenden(alles = true)
-            finish()
-            try { CoroutineScope(Dispatchers.Main).launch { onScreenBeendet(muster ?: return@launch, settings ?: return@launch) } } catch (_: Exception) {}
+            // Wichtig-Tag: nur NFC beenden — nur wenn Tag registriert ist
+            val registriert = settings?.nfcTags?.contains(tag) == true
+            if (registriert) {
+                ctrl.beenden(alles = true)
+                finish()
+                try { CoroutineScope(Dispatchers.Main).launch { onScreenBeendet(m, settings!!) } } catch (_: Exception) {}
+            } else {
+                // Nicht registriert — nichts tun (TTS falls möglich)
+                try { ctrl.sprech("Tag nicht registriert") } catch (_: Exception) {}
+            }
         }
     }
 

@@ -36,6 +36,13 @@
         </activity>
 
         <activity
+            android:name=".NfcRegistrationActivity"
+            android:exported="false"
+            android:screenOrientation="portrait"
+            android:theme="@style/Theme.Augenauf"
+            android:label="NFC-Tag registrieren" />
+
+        <activity
             android:name=".AlarmActivity"
             android:exported="true"
             android:screenOrientation="portrait"

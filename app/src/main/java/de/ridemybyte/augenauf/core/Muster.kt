@@ -106,6 +106,8 @@ data class AppSettings(
     val haTokenGeheim: Boolean = false, // ob ein Token gespeichert ist
     /** HA-Gesundheitschecks-Schwelle (Sekunden Heartbeat). */
     val haTimeoutSekunden: Int = 5,
+    /** Registrierte NFC-Tag-UIDs (für wichtige Tage). */
+    val nfcTags: List<String> = emptyList(),
 )
 
 /** App-Daten vollständig (Export/Import-Baustein). */
