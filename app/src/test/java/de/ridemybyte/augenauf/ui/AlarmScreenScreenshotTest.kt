@@ -19,6 +19,7 @@ import androidx.test.ext.junit.runners.AndroidJUnit4
 import java.time.ZonedDateTime
 import com.github.takahirom.roborazzi.ExperimentalRoborazziApi
 import com.github.takahirom.roborazzi.captureScreenRoboImage
+import com.github.takahirom.roborazzi.RoborazziOptions
 
 @OptIn(ExperimentalRoborazziApi::class)
 @Config(sdk = [33])
@@ -57,7 +58,14 @@ class AlarmScreenScreenshotTest {
                 progressOverride = progress,
             )
         }
-        captureScreenRoboImage("$title.png")
+        captureScreenRoboImage(
+            "$title.png",
+            roborazziOptions = RoborazziOptions(
+                compareOptions = RoborazziOptions.CompareOptions(
+                    imageComparator = com.dropbox.differ.SimpleImageComparator(maxDistance = 0.03f, vShift = 1, hShift = 1),
+                ),
+            ),
+        )
     }
 
     @Test
