@@ -86,6 +86,19 @@ class SoundEngine(private val context: Context) {
         }
     }
 
+    /** Externes Signal mit Timeout-Fallback (Stream liefert nicht innerhalb 10 s Ton → lokale Melodie). */
+    fun playStreamWithFallback(url: String, lautstärke: Float, fallback: () -> Unit, timeoutMs: Long = 10_000L) {
+        playStream(url, lautstärke)
+        mainHandler.postDelayed({
+            val player = exoPlayer
+            val aktiv = player != null && player.isPlaying && player.playbackState != androidx.media3.common.Player.STATE_IDLE
+            if (!aktiv) {
+                Log.w(TAG, "Radio-Stream liefert keinen Ton – lokaler Fallback")
+                fallback()
+            }
+        }, timeoutMs)
+    }
+
     /** Volumen in 0..1. */
     fun setVolume(lautstärke: Float) {
         try { exoPlayer?.volume = lautstärke.coerceIn(0f, 1f) } catch (e: Exception) { }

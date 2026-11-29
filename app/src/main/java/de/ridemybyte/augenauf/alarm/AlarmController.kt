@@ -10,6 +10,11 @@ import de.ridemybyte.augenauf.core.AlarmMachine
 import de.ridemybyte.augenauf.core.MachineOutcome
 import de.ridemybyte.augenauf.core.Muster
 import de.ridemybyte.augenauf.core.Vibration
+import de.ridemybyte.augenauf.radio.RadioBrowserClient
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import java.time.ZonedDateTime
 
 /**
@@ -46,10 +51,36 @@ class AlarmController(
     /** Nach vorlauf startet Ton schrittweise lauter (Volume-Kurve). */
     fun spieleSound() {
         val reiz = aktuelReiz() ?: return
-        try {
-            soundEngine.playMelodie(reiz.lautstaerke)
-        } catch (_: Exception) {
-            try { soundEngine.playMelodie(1f) } catch (_: Exception) { }
+        if (pattern.radioAktiv) {
+            // Sofortige lokale Melodie als Fallback/Starter
+            try { soundEngine.playMelodie(reiz.lautstaerke) } catch (_: Exception) {}
+            // Radio asynchron starten + Fallback nach 10 s
+            CoroutineScope(Dispatchers.Main).launch {
+                try {
+                    val favorites = pattern.radioFavoriten
+                    val query = favorites.firstOrNull() ?: "WDR 5"
+                    val station = withContext(Dispatchers.IO) {
+                        RadioBrowserClient().searchStations(query, "DE", 5).firstOrNull()
+                    }
+                    if (station != null) {
+                        soundEngine.playStreamWithFallback(
+                            station.urlResolved,
+                            reiz.lautstaerke,
+                            { soundEngine.playMelodie(reiz.lautstaerke) },
+                        )
+                    } else {
+                        // Radio nicht gefunden → lokale Melodie läuft weiter
+                    }
+                } catch (_: Exception) {
+                    try { soundEngine.playMelodie(reiz.lautstaerke) } catch (_: Exception) {}
+                }
+            }
+        } else {
+            try {
+                soundEngine.playMelodie(reiz.lautstaerke)
+            } catch (_: Exception) {
+                try { soundEngine.playMelodie(1f) } catch (_: Exception) {}
+            }
         }
     }
 
