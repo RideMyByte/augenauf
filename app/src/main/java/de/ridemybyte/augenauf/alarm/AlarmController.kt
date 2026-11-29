@@ -60,36 +60,63 @@ class AlarmController(
     /** Nach vorlauf startet Ton schrittweise lauter (Volume-Kurve). */
     fun spieleSound() {
         val reiz = aktuelReiz() ?: return
-        if (pattern.radioAktiv) {
-            // Sofortige lokale Melodie als Fallback/Starter
-            try { soundEngine.playMelodie(reiz.lautstaerke) } catch (_: Exception) {}
-            // Radio asynchron starten + Fallback nach 10 s
-            CoroutineScope(Dispatchers.Main).launch {
-                try {
-                    val favorites = pattern.radioFavoriten
-                    val query = favorites.firstOrNull() ?: "WDR 5"
-                    val station = withContext(Dispatchers.IO) {
-                        RadioBrowserClient().searchStations(query, "DE", 5).firstOrNull()
-                    }
-                    if (station != null) {
-                        soundEngine.playStreamWithFallback(
-                            station.urlResolved,
-                            reiz.lautstaerke,
-                            { soundEngine.playMelodie(reiz.lautstaerke) },
-                        )
-                    } else {
-                        // Radio nicht gefunden → lokale Melodie läuft weiter
-                    }
-                } catch (_: Exception) {
-                    try { soundEngine.playMelodie(reiz.lautstaerke) } catch (_: Exception) {}
+        val volume = reiz.lautstaerke
+        when {
+            pattern.radioAktiv -> {
+                // Lokale Melodie als Fallback/Starter
+                try { soundEngine.playMelodie(volume) } catch (_: Exception) {}
+                // Radio asynchron starten + Fallback nach 10 s
+                CoroutineScope(Dispatchers.Main).launch {
+                    try {
+                        val favorites = pattern.radioFavoriten
+                        val query = favorites.firstOrNull() ?: "WDR 5"
+                        val station = withContext(Dispatchers.IO) {
+                            RadioBrowserClient().searchStations(query, "DE", 5).firstOrNull()
+                        }
+                        if (station != null) {
+                            soundEngine.playStreamWithFallback(
+                                station.urlResolved,
+                                volume,
+                                { soundEngine.playMelodie(volume) },
+                            )
+                        }
+                    } catch (_: Exception) {}
                 }
             }
-        } else {
-            try {
-                soundEngine.playMelodie(reiz.lautstaerke)
-            } catch (_: Exception) {
-                try { soundEngine.playMelodie(1f) } catch (_: Exception) {}
+            pattern.mediaPlayerAktiv -> {
+                spieleHaMediaPlayer(volume)
             }
+            else -> {
+                try {
+                    soundEngine.playMelodie(volume)
+                } catch (_: Exception) {
+                    try { soundEngine.playMelodie(1f) } catch (_: Exception) {}
+                }
+            }
+        }
+    }
+
+    /** HA-Media-Player als reine Tonquelle mit Fallback. */
+    private fun spieleHaMediaPlayer(volume: Float) {
+        // Sofortige lokale Melodie als Fallback/Starter
+        try { soundEngine.playMelodie(volume) } catch (_: Exception) {}
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                val token = CryptoStore(context).decryptToken()
+                val haUrl = settings.haUrl.ifBlank { return@launch }
+                val playerEntity = pattern.mediaPlayerAuswahl ?: return@launch
+                val detail = withContext(Dispatchers.IO) {
+                    RadioBrowserClient().searchStations(pattern.radioFavoriten.firstOrNull() ?: "WDR 5", "DE", 5).firstOrNull()
+                }
+                // HA-Player starten (nur wenn eine Audio-Quelle gefunden wurde)
+                if (detail != null) {
+                    val client = HaClient(haUrl, token ?: "", settings.haTimeoutSekunden)
+                    val ok = client.spieleMediaPlayer(playerEntity, detail.urlResolved)
+                    // Volumen setzen
+                    if (ok) client.setzeVolume(playerEntity, volume)
+                    // Sicherheitsnetz: falls HA nicht spielt (Timeout), lokale Melodie läuft weiter
+                }
+            } catch (_: Exception) {}
         }
     }
 
