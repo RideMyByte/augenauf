@@ -1,0 +1,20 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 RideMyByte
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <style name="Theme.Augenauf" parent="android:Theme.Material.NoActionBar">
+        <item name="android:statusBarColor">#17120D</item>
+        <item name="android:navigationBarColor">#17120D</item>
+        <item name="android:windowBackground">@color/background</item>
+        <item name="android:windowLightStatusBar">false</item>
+        <item name="android:windowActionBar">false</item>
+        <item name="android:isLightTheme">false</item>
+    </style>
+    <style name="Theme.Augenauf.Alarm" parent="Theme.Augenauf">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowNoTitle">true</item>
+        <item name="android:keepScreenOn">true</item>
+        <item name="android:showWhenLocked">true</item>
+        <item name="android:turnScreenOn">true</item>
+    </style>
+</resources>

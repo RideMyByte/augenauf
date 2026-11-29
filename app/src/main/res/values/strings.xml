@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 RideMyByte
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <string name="app_name">Augenauf</string>
+    <string name="home_title">Augenauf</string>
+    <string name="home_next_wake">Nächste Aufstehzeit</string>
+    <string name="home_no_pattern">Noch kein Muster angelegt</string>
+    <string name="home_create_pattern">Muster anlegen</string>
+    <string name="home_probe_alarm">Probealarm in 1 Minute</string>
+    <string name="home_status_ready">Bereit</string>
+    <string name="over_app_name">Augenauf</string>
+    <string name="over_license">AGPL-3.0-or-later: Quelle unter https://github.com/RideMyByte/augenauf</string>
+</resources>

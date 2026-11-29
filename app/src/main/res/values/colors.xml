@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Copyright (C) 2026 RideMyByte
+     SPDX-License-Identifier: AGPL-3.0-or-later -->
+<resources>
+    <color name="primary">#FFB74D</color>
+    <color name="on_primary">#3E2723</color>
+    <color name="primary_container">#FFD699</color>
+    <color name="on_primary_container">#4C2A00</color>
+    <color name="secondary">#FFA68B</color>
+    <color name="on_secondary">#482A21</color>
+    <color name="tertiary">#F6BFB2</color>
+    <color name="background">#17120D</color>
+    <color name="on_background">#F5EDE3</color>
+    <color name="surface">#17120D</color>
+    <color name="on_surface">#F5EDE3</color>
+    <color name="surface_variant">#332D26</color>
+    <color name="on_surface_variant">#CBBFB1</color>
+    <color name="outline">#7F6E5A</color>
+    <color name="outline_variant">#4A3D32</color>
+    <color name="error">#F28B82</color>
+    <color name="logcat_placeholder">#000000</color>
+</resources>
