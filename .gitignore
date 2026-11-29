@@ -1,0 +1,24 @@
+# Android / Gradle
+.gradle/
+local.properties
+**/build/
+**/.cxx/
+**/captures/
+*.apk
+*.aab
+*.keystore
+*.jks
+!debug.keystore
+
+# IDE
+.idea/
+*.iml
+.vscode/
+
+# OS
+.DS_Store
+
+# Local secrets — never commit
+.env
+secrets.*
+keystore.*
