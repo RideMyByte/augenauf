@@ -14,8 +14,6 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.shape.CircleShape
@@ -30,51 +28,95 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
-import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import de.ridemybyte.augenauf.R
+import androidx.compose.ui.platform.LocalContext
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import de.ridemybyte.augenauf.alarm.AlarmScheduler
 import de.ridemybyte.augenauf.core.Muster
 import de.ridemybyte.augenauf.data.AppStateStore
+import de.ridemybyte.augenauf.ui.editor.MusterEditorScreen
 import de.ridemybyte.augenauf.ui.setup.AmpelScreen
-import androidx.compose.ui.platform.LocalContext
 import kotlinx.coroutines.CoroutineScope
-import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
 
-@androidx.compose.runtime.Composable
+private enum class View { Home, Setup, Editor }
+
+@Composable
 fun HomeScreen(store: AppStateStore) {
-    val scope = androidx.compose.runtime.rememberCoroutineScope()
+    val scope = rememberCoroutineScope()
     val state by store.stateFlow.collectAsStateWithLifecycle(initialValue = de.ridemybyte.augenauf.core.AppState())
-    var view by remember { mutableStateOf<View>(View.Home) }
+    var view by remember { mutableStateOf(View.Home) }
+    var editiertMuster by remember { mutableStateOf<Muster?>(null) }
+
+    fun onEditMuster(m: Muster) {
+        editiertMuster = m
+        view = View.Editor
+    }
 
     Surface(
         modifier = Modifier.fillMaxSize(),
         color = MaterialTheme.colorScheme.background,
     ) {
         when (view) {
-            View.Home -> HomeContent(state, store, scope) { view = View.Setup }
+            View.Home -> HomeContent(
+                state = state,
+                onLeiste = {
+                    onEditMuster(Muster(id = "", name = "Neues Muster", sollZeit = "08:00", vorlaufMin = 30, wochentage = listOf(1, 2, 3, 4, 5), feiertageUeberspringen = false))
+                },
+                onSetup = { view = View.Setup },
+                onEditMuster = ::onEditMuster,
+                onSpeichern = { m ->
+                    scope.launch {
+                        if (m.id.isBlank()) store.addPattern(m)
+                        else store.updatePattern(m.id) { m }
+                    }
+                    view = View.Home
+                },
+                onAbbrechenEdit = {
+                    editiertMuster = null
+                    view = View.Home
+                },
+            )
             View.Setup -> AmpelScreen(onBack = { view = View.Home })
+            View.Editor -> editiertMuster?.let { muster ->
+                MusterEditorScreen(
+                    muster = muster,
+                    aufSpeichern = { m ->
+                        scope.launch {
+                            if (m.id.isBlank()) store.addPattern(m)
+                            else store.updatePattern(muster.id) { m }
+                        }
+                        editiertMuster = null
+                        view = View.Home
+                    },
+                    aufAbbrechen = {
+                        editiertMuster = null
+                        view = View.Home
+                    },
+                )
+            }
         }
     }
 }
 
-private enum class View { Home, Setup }
-
-@androidx.compose.runtime.Composable
+@Composable
 private fun HomeContent(
     state: de.ridemybyte.augenauf.core.AppState,
-    store: AppStateStore,
-    scope: CoroutineScope,
+    onLeiste: () -> Unit,
     onSetup: () -> Unit,
+    onEditMuster: (Muster) -> Unit,
+    onSpeichern: (Muster) -> Unit,
+    onAbbrechenEdit: () -> Unit,
 ) {
     var probeNachricht by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
 
     Column(
         modifier = Modifier
@@ -98,7 +140,7 @@ private fun HomeContent(
         NextWakeCard(next, state.patterns.isEmpty())
 
         // Muster-Liste
-        state.patterns.forEach { m -> PatternCard(m) }
+        state.patterns.forEach { m -> PatternCard(m) { onEditMuster(m) } }
 
         // Aktionen
         Row(
@@ -106,6 +148,12 @@ private fun HomeContent(
             horizontalArrangement = Arrangement.spacedBy(12.dp),
         ) {
             Button(
+                onClick = onLeiste,
+                modifier = Modifier.weight(1f).height(64.dp),
+            ) {
+                Text("Muster anlegen", fontSize = 18.sp, fontWeight = FontWeight.Bold)
+            }
+            OutlinedButton(
                 onClick = {
                     scope.launch {
                         val now = ZonedDateTime.now()
@@ -141,7 +189,7 @@ private fun HomeContent(
     }
 }
 
-@androidx.compose.runtime.Composable
+@Composable
 private fun NextWakeCard(nachsteMuster: Muster?, leere: Boolean) {
     Surface(
         modifier = Modifier
@@ -188,13 +236,13 @@ private fun NextWakeCard(nachsteMuster: Muster?, leere: Boolean) {
     }
 }
 
-@androidx.compose.runtime.Composable
-private fun PatternCard(m: Muster) {
+@Composable
+private fun PatternCard(m: Muster, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
             .fillMaxWidth()
             .border(2.dp, MaterialTheme.colorScheme.outlineVariant, RoundedCornerShape(16.dp))
-            .clickable { /* Editor (M4) */ },
+            .clickable { onClick() },
         shape = RoundedCornerShape(16.dp),
         color = MaterialTheme.colorScheme.surface,
     ) {
