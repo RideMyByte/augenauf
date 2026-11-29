@@ -41,6 +41,15 @@ jobs:
           KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
         run: ./gradlew lint testDebugUnitTest assembleDebug assembleRelease
 
+      - name: Verify screenshot baselines
+        run: ./gradlew verifyRoborazziDebug
+
+      - name: Upload screenshots
+        uses: actions/upload-artifact@v7
+        with:
+          name: augenauf-screenshots
+          path: app/src/screenshots
+
       - name: Upload release APK (signed, if secrets present)
         if: success()
         uses: actions/upload-artifact@v7

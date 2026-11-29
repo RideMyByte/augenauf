@@ -61,9 +61,21 @@ android {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+    roborazzi {
+        outputDir.set(file("src/screenshots"))
+    }
     lint {
         abortOnError = false
         // Lint warnings nicht blockieren; wir testen bewusst offline
+    }
+    testOptions {
+        unitTests {
+            isIncludeAndroidResources = true
+            all {
+                it.systemProperties["robolectric.pixelCopyRenderMode"] = "hardware"
+                it.systemProperties["robolectric.resourcesMode"] = "binary"
+            }
+        }
     }
 }
 
@@ -93,4 +105,5 @@ dependencies {
     testImplementation(libs.roborazzi)
     testImplementation(libs.roborazzi.compose)
     testImplementation(libs.androidx.ui.test.junit4)
+    testImplementation("androidx.test.ext:junit:1.2.1")
 }

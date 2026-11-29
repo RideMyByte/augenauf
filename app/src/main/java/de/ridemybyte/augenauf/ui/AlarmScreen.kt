@@ -20,6 +20,8 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -64,12 +66,16 @@ fun AlarmScreen(
     pattern: Muster?,
     settings: AppSettings?,
     nfcAktiv: Boolean,
+    nowOverride: ZonedDateTime? = null,
+    progressOverride: Float? = null,
 ) {
-    var now by remember { mutableStateOf(ZonedDateTime.now()) }
-    LaunchedEffect(key1 = true) {
-        while (true) {
-            delay(1000)
-            now = ZonedDateTime.now()
+    var now by remember { mutableStateOf(nowOverride ?: ZonedDateTime.now()) }
+    if (nowOverride == null) {
+        LaunchedEffect(key1 = true) {
+            while (true) {
+                delay(1000)
+                now = ZonedDateTime.now()
+            }
         }
     }
 
@@ -83,7 +89,7 @@ fun AlarmScreen(
     val jetzt = now.toLocalDateTime()
     val gesamm = java.time.Duration.between(vorlaufStart, sollDateTime).toMinutes().toFloat().coerceAtLeast(1f)
     val vergangen = java.time.Duration.between(vorlaufStart, jetzt).toMinutes().toFloat()
-    val progress = (vergangen / gesamm).coerceIn(0f, 1f)
+    val progress = progressOverride ?: (vergangen / gesamm).coerceIn(0f, 1f)
 
     val istSollErreicht = !jetzt.isBefore(sollDateTime)
 
@@ -122,7 +128,9 @@ fun AlarmScreen(
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .fillMaxHeight(0.65f)
+                    .weight(1.5f)
+                    .fillMaxHeight(0.75f)
+                    .verticalScroll(rememberScrollState())
                     .pointerInput(Unit) {
                         detectTapGestures(onTap = { controller?.schlummern() })
                     },
@@ -131,16 +139,18 @@ fun AlarmScreen(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
-                        style = MaterialTheme.typography.displayLarge,
+                        style = MaterialTheme.typography.displayMedium,
+                        fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
                         color = textClr,
                     )
-                    Spacer(Modifier.height(20.dp))
+                    Spacer(Modifier.height(10.dp))
                     Text(
                         text = dringlichText,
-                        style = MaterialTheme.typography.headlineMedium,
+                        fontSize = 22.sp,
                         fontWeight = FontWeight.Bold,
                         color = textClr,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
@@ -222,7 +232,7 @@ private fun NotausstiegFläche(
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .height(180.dp)
+            .height(120.dp)
             .clip(RoundedCornerShape(20.dp))
             .border(4.dp, textClr, RoundedCornerShape(20.dp))
             .background(textClr.copy(alpha = 0.12f + holdProgress * 0.5f))
@@ -298,7 +308,6 @@ private fun BottomBeendenFläche(
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .fillMaxHeight()
             .padding(vertical = 8.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(14.dp),
@@ -342,7 +351,7 @@ private fun BottomBeendenFläche(
                     contentColor = Color.Black,
                 ),
             ) {
-                Text("BESTÄTIGEN", fontSize = 26.sp, fontWeight = FontWeight.Bold)
+                Text("BESTÄTIGEN", fontSize = 22.sp, fontWeight = FontWeight.Bold)
             }
             Text(
                 text = "Abbrechen",
@@ -371,7 +380,7 @@ private fun BottomBeendenFläche(
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
                         text = "BEENDEN",
-                        style = MaterialTheme.typography.headlineMedium,
+                        style = MaterialTheme.typography.titleMedium,
                         fontWeight = FontWeight.Bold,
                         color = textClr,
                     )
