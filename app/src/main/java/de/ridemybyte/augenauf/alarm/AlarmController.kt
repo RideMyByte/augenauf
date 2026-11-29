@@ -10,6 +10,8 @@ import de.ridemybyte.augenauf.core.AlarmMachine
 import de.ridemybyte.augenauf.core.MachineOutcome
 import de.ridemybyte.augenauf.core.Muster
 import de.ridemybyte.augenauf.core.Vibration
+import de.ridemybyte.augenauf.data.CryptoStore
+import de.ridemybyte.augenauf.homeassistant.HaClient
 import de.ridemybyte.augenauf.radio.RadioBrowserClient
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -153,11 +155,30 @@ class AlarmController(
 
     /** Trigger: Vollständig beenden (mit Bestätigung). */
     fun beenden(alles: Boolean) {
-        val outcome = if (alles) machine.advance(AlarmEvent.BEENDEN_ALLES) else machine.advance(AlarmEvent.BEENDEN_ALLES)
+        val outcome = machine.advance(AlarmEvent.BEENDEN_ALLES)
         stoppSound()
         try { vibrationHelper.trigger(Vibration.LONG) } catch (_: Exception) {}
         (outcome as? MachineOutcome.Ok)?.tts?.let { ttsHelper.speak(it) }
         try { torchController.turnOffTorch() } catch (_: Exception) {}
+        // HA: Lampen aus + Media Player pausieren (optional, nie den Alarm stoppen)
+        CoroutineScope(Dispatchers.Main).launch {
+            try {
+                if (pattern.haAktiv && pattern.haLampenAuswahl.isNotEmpty()) {
+                    val token = CryptoStore(context).decryptToken() ?: return@launch
+                    val haUrl = settings.haUrl.ifBlank { return@launch }
+                    val client = HaClient(haUrl, token, settings.haTimeoutSekunden)
+                    for (entityId in pattern.haLampenAuswahl) {
+                        try { client.schalteLichtOut(entityId, false) } catch (_: Exception) {}
+                    }
+                }
+                if (pattern.mediaPlayerAktiv && !pattern.mediaPlayerAuswahl.isNullOrBlank()) {
+                    val token = CryptoStore(context).decryptToken() ?: return@launch
+                    val haUrl = settings.haUrl.ifBlank { return@launch }
+                    val client = HaClient(haUrl, token, settings.haTimeoutSekunden)
+                    try { client.pausiereMediaPlayer(pattern.mediaPlayerAuswahl ?: return@launch) } catch (_: Exception) {}
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     /** Trigger: Wach-Check startet. */
