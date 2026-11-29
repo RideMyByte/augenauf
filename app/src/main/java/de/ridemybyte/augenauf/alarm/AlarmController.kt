@@ -37,6 +37,13 @@ class AlarmController(
         private const val TAG = "AlarmController"
     }
 
+    var snoozeVorSollCount = 0
+        private set
+    var snoozeNachSollCount = 0
+        private set
+
+    var onAlarmEnded: ((snoozeVorSoll: Int, snoozeNachSoll: Int, beendenUm: Long, sollZeitAm: Long) -> Unit)? = null
+
     val machine = AlarmMachine(
         de.ridemybyte.augenauf.core.AlarmMachineState(
             de.ridemybyte.augenauf.core.AlarmPhase.GEPLANT,
@@ -134,6 +141,9 @@ class AlarmController(
     fun schlummern() {
         val outcome = machine.advance(AlarmEvent.SCHLUMMERN)
         if (outcome is MachineOutcome.Ok) {
+            val phase = machine.state.phase
+            if (phase == de.ridemybyte.augenauf.core.AlarmPhase.VORLAUF_SCHLUMMERT) snoozeVorSollCount++
+            else if (phase == de.ridemybyte.augenauf.core.AlarmPhase.SNOOZE_NACH_SOLL) snoozeNachSollCount++
             stoppSound()
             try { vibrationHelper.trigger(outcome.vibrate) } catch (_: Exception) {}
             outcome.tts?.let { ttsHelper.speak(it) }
@@ -160,6 +170,16 @@ class AlarmController(
         try { vibrationHelper.trigger(Vibration.LONG) } catch (_: Exception) {}
         (outcome as? MachineOutcome.Ok)?.tts?.let { ttsHelper.speak(it) }
         try { torchController.turnOffTorch() } catch (_: Exception) {}
+        // Statistiken melden
+        try {
+            val nowMs = System.currentTimeMillis()
+            val soll = ZonedDateTime.now().with(java.time.LocalTime.of(
+                pattern.sollLocalTime().hour,
+                pattern.sollLocalTime().minute,
+            )).toInstant().toEpochMilli()
+            onAlarmEnded?.invoke(snoozeVorSollCount, snoozeNachSollCount, nowMs, soll)
+        } catch (_: Exception) {}
+
         // HA: Lampen aus + Media Player pausieren (optional, nie den Alarm stoppen)
         CoroutineScope(Dispatchers.Main).launch {
             try {

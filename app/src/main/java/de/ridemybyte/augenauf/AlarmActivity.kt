@@ -70,6 +70,24 @@ class AlarmActivity : ComponentActivity() {
                     this@AlarmActivity, m, engine, tts, vibrateHelper, torch, s,
                 )
 
+                ctrl.onAlarmEnded = { snoozeV, snoozeN, beendenUm, sollZeitAm ->
+                    CoroutineScope(Dispatchers.Main).launch {
+                        try {
+                            val state = store.get()
+                            val event = de.ridemybyte.augenauf.core.WachEreignis(
+                                geplantUm = sollZeitAm - 30L * 60_000L,
+                                beendenUm = beendenUm,
+                                sollZeitAm = sollZeitAm,
+                                snoozeVorSoll = snoozeV,
+                                snoozeNachSoll = snoozeN,
+                                wachCheckBestanden = null,
+                                pünktlich = de.ridemybyte.augenauf.core.Statistik.istPünktlich(sollZeitAm, beendenUm),
+                            )
+                            store.set(state.copy(statistics = state.statistics + event))
+                        } catch (_: Exception) {}
+                    }
+                }
+
                 if (m.displayLichtAktiv) display.setHelligkeit(0.4f)
 
                 // Licht-Ticker (jede Sekunde): Display + Taschenlampe rampieren
