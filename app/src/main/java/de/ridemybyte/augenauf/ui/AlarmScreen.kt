@@ -68,6 +68,7 @@ fun AlarmScreen(
     nfcAktiv: Boolean,
     nowOverride: ZonedDateTime? = null,
     progressOverride: Float? = null,
+    onFinish: () -> Unit = {},
 ) {
     var now by remember { mutableStateOf(nowOverride ?: ZonedDateTime.now()) }
     if (nowOverride == null) {
@@ -95,6 +96,26 @@ fun AlarmScreen(
 
     // Zustand des Controllers (zur Anzeige)
     val phase = controller?.machine?.state?.phase ?: AlarmPhase.GEPLANT
+
+    // Wach-Check-Trigger: bei BEENDET nach Verzögerung den Wach-Check starten
+    var wachAktiv by remember { mutableStateOf(false) }
+    var wachTimerStarted by remember { mutableStateOf(false) }
+    LaunchedEffect(phase) {
+        if (phase == AlarmPhase.BEENDET && !wachTimerStarted) {
+            wachTimerStarted = true
+            if (pattern?.wachCheckAktiv == true) {
+                val delayMin = (pattern.wachCheckVerzoegerungMin).coerceAtLeast(0)
+                delay(delayMin * 60_000L)
+                wachAktiv = true
+                controller?.wachCheckStartet()
+            } else {
+                onFinish()
+            }
+        }
+        if (phase == AlarmPhase.ERLEDIGT) {
+            onFinish()
+        }
+    }
     val istVorlaufPhase = phase == AlarmPhase.VORLAUF_KLINGELT ||
         phase == AlarmPhase.VORLAUF_SCHLUMMERT ||
         phase == AlarmPhase.GEPLANT ||
@@ -118,6 +139,18 @@ fun AlarmScreen(
     }
 
     var confirmVorlauf by remember { mutableStateOf(false) }
+
+    if (phase == AlarmPhase.WACH_CHECK) {
+        Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {
+            WachCheckView(
+                controller = controller,
+                textClr = textColorFor(bgColor),
+                onConfirm = { controller?.wachCheckBestaetigt() },
+                onTimeout = { controller?.wachCheckTimeout() },
+            )
+        }
+        return
+    }
 
     Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {
         Column(
@@ -391,6 +424,108 @@ private fun BottomBeendenFläche(
                         color = textClr.copy(alpha = 0.8f),
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun WachCheckView(
+    controller: AlarmController?,
+    textClr: Color,
+    onConfirm: () -> Unit,
+    onTimeout: () -> Unit,
+) {
+    val selbsterLangsam = remember { androidx.compose.foundation.interaction.MutableInteractionSource() }
+    val isPressed by selbsterLangsam.collectIsPressedAsState()
+    var holdProgress by remember { mutableStateOf(0f) }
+    var zeigBestaetigung by remember { mutableStateOf(false) }
+
+    LaunchedEffect(isPressed) {
+        if (isPressed) {
+            val start = System.currentTimeMillis()
+            while (System.currentTimeMillis() - start < 2000) {
+                delay(50)
+                holdProgress = ((System.currentTimeMillis() - start) / 2000f).coerceIn(0f, 1f)
+            }
+            if (System.currentTimeMillis() - start >= 2000) {
+                zeigBestaetigung = true
+            }
+        } else {
+            holdProgress = 0f
+        }
+    }
+
+    // 60 s Timeout → Weckton erneut
+    LaunchedEffect(Unit) {
+        delay(60_000L)
+        onTimeout()
+    }
+
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(Color(0.2f, 0.1f, 0.05f))
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { controller?.sprech("Wach-Check. Halten zum Bestätigen.") },
+                )
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(24.dp),
+        ) {
+            Text(
+                text = "BIST DU WACH?",
+                style = MaterialTheme.typography.headlineLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Spacer(Modifier.height(16.dp))
+            Text(
+                text = "Halte unten 2 Sekunden",
+                style = MaterialTheme.typography.bodyLarge,
+                color = Color.White.copy(alpha = 0.8f),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+            Text(
+                text = if (zeigBestaetigung) "✓ Bestätigen" else "halten 2 s",
+                style = MaterialTheme.typography.titleLarge,
+                fontWeight = FontWeight.Bold,
+                color = Color.White,
+                textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+            )
+
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(160.dp)
+                    .clip(RoundedCornerShape(20.dp))
+                    .border(4.dp, Color.White, RoundedCornerShape(20.dp))
+                    .background(Color.White.copy(alpha = 0.12f + holdProgress * 0.5f))
+                    .combinedClickable(
+                        interactionSource = selbsterLangsam,
+                        indication = null,
+                        onClick = { },
+                        onLongClick = {
+                            if (zeigBestaetigung) {
+                                onConfirm()
+                            } else {
+                                zeigBestaetigung = true
+                            }
+                        },
+                    ),
+                contentAlignment = Alignment.Center,
+            ) {
+                Text(
+                    text = if (zeigBestaetigung) "BESTÄTIGEN" else "WACH",
+                    fontSize = 30.sp,
+                    fontWeight = FontWeight.Bold,
+                    color = Color.White,
+                )
             }
         }
     }

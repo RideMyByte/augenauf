@@ -44,6 +44,7 @@ import de.ridemybyte.augenauf.ui.setup.AmpelScreen
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.launch
 import java.time.ZonedDateTime
+import android.content.Intent
 
 private enum class View { Home, Setup, Editor, Statistik, HA }
 
@@ -66,6 +67,7 @@ fun HomeScreen(store: AppStateStore) {
         when (view) {
             View.Home -> HomeContent(
                 state = state,
+                store = store,
                 onLeiste = {
                     onEditMuster(Muster(id = "", name = "Neues Muster", sollZeit = "08:00", vorlaufMin = 30, wochentage = listOf(1, 2, 3, 4, 5), feiertageUeberspringen = false))
                 },
@@ -119,6 +121,7 @@ fun HomeScreen(store: AppStateStore) {
 @Composable
 private fun HomeContent(
     state: de.ridemybyte.augenauf.core.AppState,
+    store: AppStateStore,
     onLeiste: () -> Unit,
     onSetup: () -> Unit,
     onEditMuster: (Muster) -> Unit,
@@ -131,6 +134,24 @@ private fun HomeContent(
     var probeNachricht by remember { mutableStateOf<String?>(null) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
+
+    // SAF: JSON-Import-Dateiauswahl
+    val openDocument = androidx.activity.compose.rememberLauncherForActivityResult(
+        androidx.activity.result.contract.ActivityResultContracts.OpenDocument(),
+        { uri ->
+            uri?.let {
+                scope.launch {
+                    try {
+                        val json = context.contentResolver.openInputStream(uri)?.readBytes()?.decodeToString() ?: ""
+                        val ok = store.importJson(json)
+                        probeNachricht = if (ok) "Import erfolgreich" else "Import fehlgeschlagen"
+                    } catch (e: Exception) {
+                        probeNachricht = "Import nicht möglich: ${e.message}"
+                    }
+                }
+            }
+        },
+    )
 
     Column(
         modifier = Modifier
@@ -207,6 +228,35 @@ private fun HomeContent(
                 onClick = onHA,
                 modifier = Modifier.weight(1f).height(48.dp),
             ) { Text("HA", fontSize = 16.sp) }
+        }
+
+        // Export/Import
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+            OutlinedButton(
+                onClick = {
+                    scope.launch {
+                        try {
+                            val json = store.exportJson()
+                            val share = Intent(Intent.ACTION_SEND).apply {
+                                type = "application/json"
+                                putExtra(Intent.EXTRA_TEXT, json)
+                                putExtra(Intent.EXTRA_SUBJECT, "Augenauf-Export")
+                            }
+                            context.startActivity(Intent.createChooser(share, "Export teilen"))
+                        } catch (e: Exception) {}
+                    }
+                },
+                modifier = Modifier.weight(1f).height(44.dp),
+            ) { Text("Export", fontSize = 16.sp) }
+            OutlinedButton(
+                onClick = {
+                    openDocument.launch(arrayOf("application/json", "text/plain"))
+                },
+                modifier = Modifier.weight(1f).height(44.dp),
+            ) { Text("Import", fontSize = 16.sp) }
         }
 
         Text(

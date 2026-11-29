@@ -106,6 +106,7 @@ class AlarmActivity : ComponentActivity() {
                         pattern = m,
                         settings = s,
                         nfcAktiv = nfcAktiv,
+                        onFinish = { finish() },
                     )
                 }
 
