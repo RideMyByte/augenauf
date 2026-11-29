@@ -58,6 +58,7 @@ fun MusterEditorScreen(
     aufAbbrechen: () -> Unit,
 ) {
     var state by remember { mutableStateOf(muster) }
+    var sollInput by remember { mutableStateOf(muster.sollZeit) }
 
     Column(
         modifier = Modifier
@@ -70,8 +71,13 @@ fun MusterEditorScreen(
         SectionCard("Vorlagen") {
             Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
                 TemplateChip("Arbeitstag", { state = state.copy(name = "Arbeitstag", wochentage = listOf(1,2,3,4,5), feiertageUeberspringen = true) })
-                TemplateChip("Frühschicht", { state = state.copy(name = "Frühschicht", sollZeit = "05:30", vorlaufMin = 45, wochentage = listOf(1,2,3,4,5,6)) })
-                TemplateChip("Wochenende", { state = state.copy(name = "Wochenende", wochentage = listOf(6,7), feiertageUeberspringen = false) })
+                TemplateChip("Frühschicht", {
+                    state = state.copy(name = "Frühschicht", sollZeit = "05:30", vorlaufMin = 45, wochentage = listOf(1,2,3,4,5,6))
+                    sollInput = "05:30"
+                })
+                TemplateChip("Wochenende", {
+                    state = state.copy(name = "Wochenende", wochentage = listOf(6,7), feiertageUeberspringen = false)
+                })
             }
         }
 
@@ -88,11 +94,32 @@ fun MusterEditorScreen(
         // Soll-Zeit
         SectionCard("Soll-Aufstehzeit") {
             TextField(
-                value = state.sollZeit,
-                onValueChange = { if (Regex("^\\d{2}:\\d{2}$").matches(it)) state = state.copy(sollZeit = it) },
+                value = sollInput,
+                onValueChange = { newInput ->
+                    sollInput = newInput
+                    if (Regex("^\\d{2}:\\d{2}$").matches(newInput)) {
+                        val hh = newInput.substring(0, 2).toInt()
+                        val mm = newInput.substring(3, 5).toInt()
+                        if (hh in 0..23 && mm in 0..59) {
+                            state = state.copy(sollZeit = newInput)
+                        }
+                    }
+                },
                 label = { Text("HH:mm (z. B. 08:00)") },
                 modifier = Modifier.width(200.dp),
+                singleLine = true,
+                keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(
+                    keyboardType = androidx.compose.ui.text.input.KeyboardType.Number,
+                ),
             )
+            if (!Regex("^\\d{2}:\\d{2}$").matches(sollInput)) {
+                Spacer(Modifier.height(4.dp))
+                Text(
+                    text = "Bitte eingeben als HH:mm",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.error,
+                )
+            }
         }
 
         // Vorlauf
@@ -146,15 +173,30 @@ fun MusterEditorScreen(
 
         // Wochentage
         SectionCard("Wochentage") {
-            Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth()) {
-                ISO_DAY_LABELS.forEachIndexed { index, label ->
-                    val day = index + 1
-                    val aktiv = day in state.wochentage
-                    DayChip(label, aktiv) {
-                        state = if (aktiv) {
-                            state.copy(wochentage = state.wochentage - day)
-                        } else {
-                            state.copy(wochentage = (state.wochentage + day).distinct().sorted())
+            Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+                // Row 1
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(1, 2, 3, 4, 5).forEach { day ->
+                        val aktiv = day in state.wochentage
+                        DayChip(ISO_DAY_LABELS[day - 1], aktiv) {
+                            state = if (aktiv) {
+                                state.copy(wochentage = state.wochentage - day)
+                            } else {
+                                state.copy(wochentage = (state.wochentage + day).distinct().sorted())
+                            }
+                        }
+                    }
+                }
+                // Row 2
+                Row(horizontalArrangement = Arrangement.spacedBy(8.dp), modifier = Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                    listOf(6, 7).forEach { day ->
+                        val aktiv = day in state.wochentage
+                        DayChip(ISO_DAY_LABELS[day - 1], aktiv) {
+                            state = if (aktiv) {
+                                state.copy(wochentage = state.wochentage - day)
+                            } else {
+                                state.copy(wochentage = (state.wochentage + day).distinct().sorted())
+                            }
                         }
                     }
                 }
@@ -318,7 +360,7 @@ private fun TemplateChip(label: String, onClick: () -> Unit) {
 private fun DayChip(label: String, aktiv: Boolean, onClick: () -> Unit) {
     Surface(
         modifier = Modifier
-            .size(56.dp)
+            .size(44.dp)
             .clip(CircleShape)
             .border(2.dp, if (aktiv) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.outline, CircleShape)
             .clickable { onClick() }
@@ -326,7 +368,7 @@ private fun DayChip(label: String, aktiv: Boolean, onClick: () -> Unit) {
         shape = CircleShape,
     ) {
         Box(contentAlignment = Alignment.Center) {
-            Text(label, fontSize = 14.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
+            Text(label, fontSize = 13.sp, color = MaterialTheme.colorScheme.onSurface, fontWeight = FontWeight.Bold)
         }
     }
 }
