@@ -154,16 +154,16 @@ fun AlarmScreen(
 
     Surface(modifier = Modifier.fillMaxSize(), color = bgColor) {
         Column(
-            modifier = Modifier.fillMaxSize().padding(24.dp),
-            verticalArrangement = Arrangement.spacedBy(20.dp),
+            modifier = Modifier
+                .fillMaxSize()
+                .padding(20.dp)
+                .verticalScroll(rememberScrollState()),
+            verticalArrangement = Arrangement.spacedBy(18.dp),
         ) {
             // 70% oben → Klick → Schlummern
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .weight(1.5f)
-                    .fillMaxHeight(0.75f)
-                    .verticalScroll(rememberScrollState())
                     .pointerInput(Unit) {
                         detectTapGestures(onTap = { controller?.schlummern() })
                     },
@@ -171,19 +171,19 @@ fun AlarmScreen(
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Text(
+                        text = dringlichText,
+                        fontSize = 32.sp,
+                        fontWeight = FontWeight.Bold,
+                        color = textClr,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text(
                         text = now.format(DateTimeFormatter.ofPattern("HH:mm")),
                         style = MaterialTheme.typography.displayMedium,
                         fontSize = 44.sp,
                         fontWeight = FontWeight.Bold,
                         color = textClr,
-                    )
-                    Spacer(Modifier.height(10.dp))
-                    Text(
-                        text = dringlichText,
-                        fontSize = 22.sp,
-                        fontWeight = FontWeight.Bold,
-                        color = textClr,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                 }
             }
